@@ -449,12 +449,16 @@
       return null;
     }
 
+    // Rechenrauschen wie sin(π) = 1,2E−16 als 0 zeigen (Koordinaten, Nullstellen, Steigungen)
+    const glatt = w => Math.abs(w) < 1e-10 ? 0 : w;
+
     function wert(w) {
+      w = glatt(w);
       const s = dezimal(w, 4), ex = exakt(w);
       return ex !== null ? s + ' (' + ex + ')' : s;
     }
 
-    const punkt = (name, x, y) => name + '(' + dezimal(x, 4) + ' | ' + dezimal(y, 4) + ')';
+    const punkt = (name, x, y) => name + '(' + dezimal(glatt(x), 4) + ' | ' + dezimal(glatt(y), 4) + ')';
 
     function gerade(m, b) {
       if (Math.abs(m) < 1e-12) return dezimal(b, 4);
