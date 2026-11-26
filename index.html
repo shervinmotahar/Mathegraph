@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E0E0E">
+<meta name="description" content="Kurven zeichnen, untersuchen, ableiten, integrieren und Flächen berechnen">
+<title>Mathegraph</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  /* Design wie die Windows-App: dunkel, Grautöne; farbig sind nur die Kurven */
+  :root {
+    --bg: #161616; --header: #0E0E0E; --card: #1F1F1F; --feld: #121212; --border: #333333; --line: #2A2A2A;
+    --hover: #292929; --pressed: #333333; --sel: #3D3D3D;
+    --text: #EDEDED; --muted: #9E9E9E; --faint: #6B6B6B; --marker: #E6E6E6; --focus: #8A8A8A; --warn: #E3A857;
+    --f: #6FA8F5; --g: #EE7FB5; --f1: #E3A857; --f2: #B48EF0; --F: #74C69D; --t: #BDBDBD;
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+  body { min-height: 100dvh; display: flex; flex-direction: column; }
+  button, input { font: inherit; color: inherit; }
+
+  /* Kopf */
+  header { flex: none; display: flex; align-items: center; gap: 12px; background: var(--header); border-bottom: 1px solid var(--line);
+           padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top)); }
+  header img { width: 34px; height: 34px; }
+  header .titel { flex: 1; min-width: 0; }
+  header h1 { margin: 0; font-weight: 300; font-size: 22px; line-height: 1.1; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rund { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--card);
+          font-weight: 600; cursor: pointer; }
+
+  /* Handy hochkant: alles untereinander, die Seite scrollt */
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px calc(16px + env(safe-area-inset-bottom)); }
+  #seite { display: contents; }
+  #formeln { order: 1; }
+  #graphBox { order: 2; }
+  #unten { order: 3; display: flex; flex-direction: column; gap: 10px; }
+
+  /* Eingabe */
+  .eingabe { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .eingabe label { flex: none; width: 50px; font-weight: 600; font-size: 16px; }
+  .eingabe.g label { font-weight: 400; color: var(--muted); font-size: 15px; }
+  .eingabe input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; background: var(--feld); border: 1px solid var(--border);
+                   border-radius: 6px; font-size: 18px; outline: none; }
+  .eingabe.g input { height: 38px; font-size: 16px; }
+  input:focus { border-color: var(--focus); }
+  input::placeholder { color: var(--faint); }
+  #tasten { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
+  #tasten::-webkit-scrollbar { display: none; }
+  #tasten button { flex: none; min-width: 40px; height: 36px; padding: 0 10px; background: var(--card); border: 1px solid var(--border);
+                   border-radius: 6px; font-size: 15px; cursor: pointer; }
+  #tasten button:active { background: var(--pressed); }
+  #meldung { color: var(--muted); font-size: 13px; min-height: 18px; white-space: pre-line; margin-top: 2px; }
+  #meldung.fehler { color: var(--warn); }
+
+  /* Graph */
+  #graphBox { position: relative; height: max(300px, 52dvh); background: #101010; border: 1px solid var(--line); border-radius: 6px;
+              overflow: hidden; }
+  #graph { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #graphKnoepfe { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+  #graphKnoepfe button { height: 30px; padding: 0 9px; background: rgba(26,26,26,.85); border: 1px solid var(--border); border-radius: 5px;
+                         color: var(--muted); font-size: 12.5px; cursor: pointer; }
+  #graphKnoepfe button:active { background: var(--pressed); color: var(--text); }
+
+  /* Reiter und Umschalter */
+  .segmente { display: flex; padding: 3px; background: var(--feld); border: 1px solid var(--border); border-radius: 6px; }
+  .segmente button { flex: 1; min-width: 0; height: 34px; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer;
+                     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .segmente button.sel { background: var(--sel); color: var(--text); font-weight: 600; }
+  .reiterseite { display: none; flex-direction: column; gap: 10px; }
+  .reiterseite.sichtbar { display: flex; }
+
+  /* Karten */
+  .karte { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px 14px; }
+  .kopf { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-bottom: 8px; }
+  .kopf h2 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .kopf h2 i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .ergebnis { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
+  .ergebnis.gross { font-size: 17px; }
+  .ergebnis .leise { color: var(--muted); font-size: 13.5px; }
+  .ergebnis .warn { color: var(--warn); }
+  .link { display: inline-block; margin-top: 8px; padding: 4px 0; border: 0; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+  .link:active, .link:hover { color: var(--text); text-decoration: underline; }
+  .link:disabled { color: var(--faint); text-decoration: none; cursor: default; }
+  .zeile { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .zeile span { color: var(--muted); font-size: 14px; }
+  .zeile input { width: 92px; height: 36px; padding: 0 10px; background: var(--feld); border: 1px solid var(--border); border-radius: 6px;
+                 font-size: 16px; outline: none; }
+  .knopf { width: 100%; height: 40px; margin: 2px 0 10px; background: #242424; border: 1px solid var(--border); border-radius: 6px;
+           font-weight: 600; cursor: pointer; }
+  .knopf:active { background: var(--pressed); }
+
+  /* Schalter */
+  .schalter { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--muted); font-size: 14px;
+              cursor: pointer; padding: 2px 0; }
+  .schalter i { position: relative; width: 34px; height: 18px; border-radius: 9px; background: #3D3D3D; flex: none; }
+  .schalter i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #8E8E8E;
+                       transition: left .12s; }
+  .schalter[aria-pressed="true"] { color: var(--text); }
+  .schalter[aria-pressed="true"] i { background: var(--marker); }
+  .schalter[aria-pressed="true"] i::after { left: 18px; background: var(--bg); }
+  .schalter:disabled { opacity: .45; cursor: default; }
+
+  /* Wertetabelle */
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+  th { color: var(--muted); font-weight: 400; text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--border); }
+  td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td:first-child, th:first-child { color: var(--muted); }
+
+  /* Hilfe */
+  dialog { max-width: min(560px, calc(100vw - 24px)); background: var(--card); color: var(--text); border: 1px solid var(--border);
+           border-radius: 10px; padding: 18px 20px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 14px 0 4px; font-size: 13px; color: var(--muted); letter-spacing: .06em; }
+  dialog h3:first-child { margin-top: 0; }
+  dialog p { margin: 0 0 4px; font-size: 14.5px; line-height: 1.45; }
+  dialog .knopf { margin: 14px 0 0; }
+
+  /* Breitbild (Tablet quer, PC): Spalte links, Graph rechts */
+  @media (min-width: 860px) {
+    body { height: 100dvh; overflow: hidden; }
+    main { flex-direction: row; min-height: 0; padding: 12px; }
+    #seite { display: flex; flex-direction: column; gap: 10px; width: 380px; flex: none; overflow-y: auto; padding-right: 4px; }
+    #graphBox { flex: 1; height: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-192.png" alt="">
+  <div class="titel"><h1>Mathegraph</h1><p>Kurven zeichnen, untersuchen, ableiten, integrieren</p></div>
+  <button class="rund" id="hilfeKnopf" aria-label="Hilfe">?</button>
+</header>
+
+<main>
+  <div id="seite">
+    <section id="formeln">
+      <div class="eingabe"><label for="fIn">f(x) =</label>
+        <input id="fIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="x^3 - 3x"></div>
+      <div class="eingabe g"><label for="gIn">g(x) =</label>
+        <input id="gIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="optional, z. B. x + 1"></div>
+      <div id="tasten"></div>
+      <div id="meldung"></div>
+    </section>
+
+    <div id="unten">
+      <div class="segmente" id="reiter"><button class="sel">Rechnen</button><button>Untersuchen</button><button>Fläche</button></div>
+
+      <!-- Rechnen -->
+      <div class="reiterseite sichtbar">
+        <div class="karte">
+          <div class="kopf"><h2><i style="background:var(--f1)"></i>Ableitungen</h2>
+            <button class="schalter" id="f1An" aria-pressed="false">f'<i></i></button>
+            <button class="schalter" id="f2An" aria-pressed="false">f''<i></i></button></div>
+          <div class="ergebnis gross" id="ablText"></div>
+          <button class="link" id="ablUebernehmen">→ f'(x) als f(x) übernehmen</button>
+        </div>
+        <div class="karte">
+          <div class="kopf"><h2><i style="background:var(--F)"></i>Stammfunktion</h2>
+            <button class="schalter" id="FAn" aria-pressed="false">im Graph<i></i></button></div>
+          <div class="ergebnis gross" id="stammText"></div>
+          <button class="link" id="stammUebernehmen">→ F(x) als f(x) übernehmen</button>
+        </div>
+        <div class="karte">
+          <div class="kopf"><h2>Wertetabelle</h2></div>
+          <div class="zeile"><span>ab x =</span><input id="tabStart" value="-3" autocomplete="off">
+            <span>Schritt</span><input id="tabSchritt" value="0,5" autocomplete="off"></div>
+          <div id="tabelle"></div>
+        </div>
+      </div>
+
+      <!-- Untersuchen -->
+      <div class="reiterseite">
+        <div class="karte">
+          <div class="kopf"><h2>Kurvendiskussion</h2>
+            <button class="schalter" id="kdAn" aria-pressed="true">markieren<i></i></button></div>
+          <div class="zeile"><span>von</span><input id="kdVon" value="-10" autocomplete="off">
+            <span>bis</span><input id="kdBis" value="10" autocomplete="off">
+            <button class="link" id="kdSichtbar" style="margin:0">sichtbar</button></div>
+          <div class="ergebnis" id="kdText"></div>
+        </div>
+        <div class="karte">
+          <div class="kopf"><h2><i style="background:var(--t)"></i>Tangente und Normale</h2>
+            <button class="schalter" id="tanAn" aria-pressed="false">im Graph<i></i></button></div>
+          <div class="zeile"><span>an der Stelle x₀ =</span><input id="tanX" value="1" autocomplete="off"></div>
+          <div class="ergebnis" id="tanText"></div>
+        </div>
+      </div>
+
+      <!-- Fläche -->
+      <div class="reiterseite">
+        <div class="karte">
+          <div class="kopf"><h2>Fläche und Integral</h2>
+            <button class="schalter" id="flAn" aria-pressed="false">berechnen<i></i></button></div>
+          <div class="segmente" id="flModus" style="margin-bottom:10px"><button class="sel">f und x-Achse</button><button>zwischen f und g</button></div>
+          <div class="zeile" style="margin-bottom:2px"><span>von</span><input id="flVon" value="-1" autocomplete="off">
+            <span>bis</span><input id="flBis" value="2" autocomplete="off"></div>
+          <button class="link" id="flGrenzen" style="margin:0 0 8px">→ äußere Nullstellen als Grenzen</button>
+          <button class="knopf" id="flRechnen">Fläche berechnen</button>
+          <div class="ergebnis" id="flText"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="graphBox">
+    <canvas id="graph"></canvas>
+    <div id="graphKnoepfe">
+      <button id="gAnpassen">y anpassen</button><button id="gGleich">1 : 1</button><button id="gReset">Zurück</button><button id="gBild">Bild</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="hilfe">
+  <h3>FORMELN</h3>
+  <p>x^2 oder x², 2x, 3(x+1), x/2, (x+1)(x−1)</p>
+  <p>sin(x), cos, tan, cot, arcsin, arccos, arctan, sinh, cosh, tanh</p>
+  <p>sqrt(x) oder √x, e^x oder exp(x), ln(x), log(x) = Basis 10, |x| oder abs(x)</p>
+  <p>pi oder π, e; Komma oder Punkt als Dezimalzeichen. Die Tastenleiste unter den Feldern fügt Zeichen ein.</p>
+  <h3>REITER</h3>
+  <p><b>Rechnen:</b> f', f'' und Stammfunktion F (auch im Graph), Wertetabelle.</p>
+  <p><b>Untersuchen:</b> Symmetrie, Nullstellen, Hoch-, Tief-, Wende-, Sattelpunkte, Polstellen, Schnittpunkte mit g; Tangente und Normale.</p>
+  <p><b>Fläche:</b> zwischen f und x-Achse oder zwischen f und g, dazu Mittelwert, Bogenlänge und Rotationsvolumen.</p>
+  <h3>GRAPH</h3>
+  <p>Ziehen: verschieben · zwei Finger: zoomen · tippen: Werte an dieser Stelle · lange drücken: Tangente · doppelt tippen: zurücksetzen. Am PC: Mausrad zoomt (Strg nur y, Umschalt nur x), Rechtsklick setzt die Tangente.</p>
+  <p>„Bild“ teilt oder speichert den Graph als PNG. Eingaben bleiben gespeichert.</p>
+  <button class="knopf" id="hilfeZu">Schließen</button>
+</dialog>
+
+<script src="mathe.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
