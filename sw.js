@@ -1,6 +1,6 @@
 // Mathegraph – Offline-Betrieb. Mit Netz werden die Dateien immer frisch geholt (neue Versionen sind sofort da),
 // ohne Netz (oder nach 3 s ohne Antwort) kommen sie aus dem Zwischenspeicher. Nach Änderungen VERSION erhöhen.
-const VERSION = 'mathegraph-2';
+const VERSION = 'mathegraph-3';
 const FILES = ['./', 'index.html', 'app.js', 'mathe.js', 'manifest.webmanifest',
                'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 

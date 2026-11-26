@@ -600,6 +600,23 @@
     K.f2.ausdruck = S.f2; K.f2.text = "f''(x) = " + S.f2; K.f2.sichtbar = istAn(f2An) && !!S.f2;
     K.F.ausdruck = S.F; K.F.text = 'F(x) = ' + S.F; K.F.sichtbar = istAn(FAn) && !!S.F;
 
+    // Weitere Funktionen: leere Felder zeichnen nichts, fehlerhafte werden übersprungen und gemeldet
+    let fehlerWeitere = null;
+    for (const z of weitere) {
+      z.kurve.ausdruck = null;
+      z.kurve.sichtbar = false;
+      if (z.input.value.trim().length === 0) continue;
+      try {
+        z.kurve.ausdruck = Parser.lies(z.input.value);
+        z.kurve.text = z.name + '(x) = ' + z.kurve.ausdruck;
+        z.kurve.sichtbar = true;
+      } catch (err) {
+        if (!(err instanceof FormelFehler)) throw err;
+        if (fehlerWeitere === null) fehlerWeitere = z.name + '(x): ' + err.message;
+      }
+    }
+    if (fehlerWeitere !== null) fehler(fehlerWeitere);
+
     tabelle();
     untersuchen();
     if (neu) einpassen(S.kdPunkte);
@@ -785,12 +802,66 @@
   // ---------- Eingaben ----------
 
   let verzoegerung = 0, letztesFeld = $('fIn');
-  for (const id of ['fIn', 'gIn']) {
-    const el = $(id);
+  function formelfeld(el) {
     el.addEventListener('input', () => { clearTimeout(verzoegerung); verzoegerung = setTimeout(zeichnen, 600); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); zeichnen(); el.blur(); } });
     el.addEventListener('focus', () => { letztesFeld = el; });
+    el.dataset.formel = '1';
   }
+  formelfeld($('fIn'));
+  formelfeld($('gIn'));
+
+  // ---------- Weitere Funktionen h, k, p … ----------
+
+  const WEITERE = [['h', '#5CC8D6'], ['k', '#F5EB5A'], ['p', '#F08A6B'], ['q', '#A6D86B'], ['r', '#F2F2F2'], ['s', '#9FA8F0']];
+  const weitere = [];   // { name, zeile, input, kurve }
+
+  function kurvenOrdnen() {
+    // f, g, weitere, f', f'', F, Tangente (f wird zuletzt, also oben gezeichnet)
+    G.kurven = [K.f, K.g, ...weitere.map(z => z.kurve), K.f1, K.f2, K.F, K.t];
+    $('neueFunktion').style.display = weitere.length < WEITERE.length ? '' : 'none';
+    neuZeichnen();
+  }
+
+  function weitereDazu(formel, fokus, wunsch) {
+    const frei = WEITERE.filter(([n]) => !weitere.some(z => z.name === n));
+    if (frei.length === 0) return;
+    const [name, farbe] = frei.find(([n]) => n === wunsch) || frei[0];
+    const zeile = document.createElement('div');
+    zeile.className = 'eingabe g';
+    const label = document.createElement('label');
+    label.textContent = name + '(x) =';
+    label.style.color = farbe;
+    const input = document.createElement('input');
+    for (const [k, v] of [['autocomplete', 'off'], ['autocapitalize', 'off'], ['autocorrect', 'off'], ['spellcheck', 'false'], ['enterkeyhint', 'done']])
+      input.setAttribute(k, v);
+    input.value = formel;
+    input.id = 'w_' + name;
+    label.htmlFor = input.id;
+    const weg = document.createElement('button');
+    weg.type = 'button';
+    weg.className = 'weg';
+    weg.textContent = '×';
+    weg.setAttribute('aria-label', name + '(x) entfernen');
+    zeile.append(label, input, weg);
+    const z = { name, zeile, input, kurve: { name, farbe, sichtbar: false } };
+    formelfeld(input);
+    weg.onclick = () => {
+      weitere.splice(weitere.indexOf(z), 1);
+      zeile.remove();
+      if (letztesFeld === input) letztesFeld = $('fIn');
+      kurvenOrdnen();
+      zeichnen();
+    };
+    // in Namensreihenfolge einsortieren (h vor k …)
+    const rang = n => WEITERE.findIndex(([m]) => m === n);
+    const nach = weitere.findIndex(w => rang(w.name) > rang(name));
+    if (nach < 0) { weitere.push(z); $('weitere').appendChild(zeile); }
+    else { weitere.splice(nach, 0, z); $('weitere').insertBefore(zeile, weitere[nach + 1].zeile); }
+    kurvenOrdnen();
+    if (fokus) input.focus();
+  }
+  $('neueFunktion').onclick = () => weitereDazu('', true);
   for (const [id, fn] of [['tabStart', tabelle], ['tabSchritt', tabelle], ['tanX', () => { tangente(); markieren(); }]])
     $(id).addEventListener('input', () => { fn(); speichern(); });
   for (const id of ['kdVon', 'kdBis'])
@@ -820,7 +891,9 @@
     b.textContent = beschriftung;
     b.addEventListener('pointerdown', e => e.preventDefault());   // Fokus im Feld lassen
     b.addEventListener('click', () => {
-      const el = letztesFeld;
+      // aktives Formelfeld, sonst das zuletzt benutzte
+      const aktiv = document.activeElement;
+      const el = aktiv && aktiv.dataset && aktiv.dataset.formel ? aktiv : letztesFeld;
       const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? el.value.length;
       if (text === null) {
         const von = s === e ? Math.max(0, s - 1) : s;
@@ -852,6 +925,7 @@
     for (const [k, el] of Object.entries(schalterListe)) d[k] = istAn(el);
     d.reiter = reiter.wert;
     d.modus = flModus.wert;
+    d.weitere = weitere.map(z => [z.name, z.input.value]);
     try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) { }
   }
 
@@ -863,6 +937,8 @@
       for (const [k, el] of Object.entries(schalterListe)) if (typeof d[k] === 'boolean') setze(el, d[k], true);
       if (d.reiter >= 0 && d.reiter < 3) { reiter.wert = d.reiter; seiten.forEach((s, j) => s.classList.toggle('sichtbar', j === d.reiter)); }
       if (d.modus === 1) { flModus.wert = 1; $('flGrenzen').textContent = '→ äußere Schnittpunkte als Grenzen'; }
+      if (Array.isArray(d.weitere))
+        for (const w of d.weitere) if (Array.isArray(w) && typeof w[1] === 'string') weitereDazu(w[1], false, w[0]);
     }
     geladen = true;
   }

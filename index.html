@@ -50,6 +50,9 @@
   .eingabe.g input { height: 38px; font-size: 16px; }
   input:focus { border-color: var(--focus); }
   input::placeholder { color: var(--faint); }
+  .eingabe .weg { flex: none; width: 34px; height: 38px; border: 0; background: none; color: var(--muted); font-size: 22px;
+                  cursor: pointer; line-height: 1; }
+  .eingabe .weg:active { color: var(--text); }
   #tasten { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
   #tasten::-webkit-scrollbar { display: none; }
   #tasten button { flex: none; min-width: 40px; height: 36px; padding: 0 10px; background: var(--card); border: 1px solid var(--border);
@@ -144,6 +147,8 @@
         <input id="fIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="x^3 - 3x"></div>
       <div class="eingabe g"><label for="gIn">g(x) =</label>
         <input id="gIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="optional, z. B. x + 1"></div>
+      <div id="weitere"></div>
+      <button class="link" id="neueFunktion" style="margin:0 0 6px 58px">+ weitere Funktion</button>
       <div id="tasten"></div>
       <div id="meldung"></div>
     </section>
@@ -222,6 +227,7 @@
   <p>sin(x), cos, tan, cot, arcsin, arccos, arctan, sinh, cosh, tanh</p>
   <p>sqrt(x) oder √x, e^x oder exp(x), ln(x), log(x) = Basis 10, |x| oder abs(x)</p>
   <p>pi oder π, e; Komma oder Punkt als Dezimalzeichen. Die Tastenleiste unter den Feldern fügt Zeichen ein.</p>
+  <p>„+ weitere Funktion“ unter g(x) fügt bis zu sechs zusätzliche Kurven h, k, p, q, r, s hinzu; × entfernt sie wieder.</p>
   <h3>REITER</h3>
   <p><b>Rechnen:</b> f', f'' und Stammfunktion F (auch im Graph), Wertetabelle.</p>
   <p><b>Untersuchen:</b> Symmetrie, Nullstellen, Hoch-, Tief-, Wende-, Sattelpunkte, Polstellen, Schnittpunkte mit g; Tangente und Normale.</p>
